@@ -1,6 +1,7 @@
 """Script to represent the game."""
 
-import numpy as np
+import random
+
 import pygame
 import torch
 
@@ -20,12 +21,15 @@ class SnakeAI:
         # Start pygame
         self.visualize = visualize
         if self.visualize:
+            pygame.init()  # pylint: disable=E1101
             self.display = pygame.display.set_mode(
                 (config.game.width, config.game.height)
             )
             pygame.display.set_caption("Snake")
+            self.font = pygame.font.SysFont(
+                config.game.font_name, config.game.font_size
+            )
         self.clock = pygame.time.Clock()
-        self.font = pygame.font.SysFont(config.game.font_name, config.game.font_size)
 
         # Snake attributes. The snake is represented as a list of pixels, initially 3.
         # The head will always be the first element. At first it's in the center.
@@ -41,6 +45,8 @@ class SnakeAI:
         self.direction = Direction.UP
         self.speed = config.game.initial_speed
         self.score = 0
+        self.steps_since_food = 0
+        self.max_steps_since_food = 100
         self.food = self._place_food()
 
     def _place_food(self) -> tuple[int, int]:
@@ -50,19 +56,11 @@ class SnakeAI:
             New position of the food.
         """
 
-        n_horizontal_blocks = (
-            config.game.width - config.game.block_size
-        ) // config.game.block_size
-        random_x = np.random.randint(
-            0, (n_horizontal_blocks + 1) * config.game.block_size
-        )
-
-        n_vertical_blocks = (
-            config.game.height - config.game.block_size
-        ) // config.game.block_size
-        random_y = np.random.randint(
-            0, (n_vertical_blocks + 1) * config.game.block_size
-        )
+        random_x = random.randrange(0, config.game.width, config.game.block_size)
+        random_y = random.randrange(0, config.game.height, config.game.block_size)
+        while (random_x, random_y) in self.snake:
+            random_x = random.randrange(0, config.game.width, config.game.block_size)
+            random_y = random.randrange(0, config.game.height, config.game.block_size)
 
         return random_x, random_y
 
@@ -139,7 +137,14 @@ class SnakeAI:
             Boolean variable indicating if the game is over and the reward obtained.
         """
 
+        if self.visualize and any(
+            event.type == pygame.QUIT  # pylint: disable=E1101
+            for event in pygame.event.get()
+        ):
+            return True, 0
+
         # Move
+        self.steps_since_food += 1
         prev_distance_to_food = self._distance_to_food()
         self.direction = self._get_direction(action)
         new_head = self._move(self.direction)
@@ -149,7 +154,7 @@ class SnakeAI:
         # Update UI and clock
         if self.visualize:
             self._update_ui()
-        self.clock.tick(self.speed)
+            self.clock.tick(self.speed)
 
         # Check collision
         if self._is_collision(self.snake[0]):
@@ -158,12 +163,16 @@ class SnakeAI:
         # Check if we eat food
         if self.snake[0] == self.food:
             self.score += 1
+            self.steps_since_food = 0
             self.food = self._place_food()
             self.speed += config.game.increment_speed
             return False, config.rewards.top_reward
 
         # Delete last element (only if the snake has not eaten food)
         self.snake.pop()
+
+        if self.steps_since_food >= self.max_steps_since_food:
+            return True, config.rewards.loss_reward
 
         if new_distance_to_food < prev_distance_to_food:
             return False, config.rewards.positive_reward
@@ -184,14 +193,14 @@ class SnakeAI:
         """
 
         match action:
-            case Direction.DOWN:
-                return Direction.DOWN
-            case Direction.RIGHT:
-                return Direction.RIGHT
-            case Direction.LEFT:
-                return Direction.LEFT
-            case Direction.UP:
+            case 0:
                 return Direction.UP
+            case 1:
+                return Direction.DOWN
+            case 2:
+                return Direction.LEFT
+            case 3:
+                return Direction.RIGHT
             case _:
                 raise ValueError("Invalid action!")
 
@@ -264,20 +273,20 @@ class SnakeAI:
             (dir_r and self._is_collision(point_r))
             or (dir_l and self._is_collision(point_l))
             or (dir_u and self._is_collision(point_u))
-            or (dir_d and self._is_collision(point_d)),
-        )[0]
+            or (dir_d and self._is_collision(point_d))
+        )
         collision_right = (
             (dir_u and self._is_collision(point_r))
             or (dir_d and self._is_collision(point_l))
             or (dir_l and self._is_collision(point_u))
-            or (dir_r and self._is_collision(point_d)),
-        )[0]
+            or (dir_r and self._is_collision(point_d))
+        )
         collision_left = (
             (dir_d and self._is_collision(point_r))
             or (dir_u and self._is_collision(point_l))
             or (dir_r and self._is_collision(point_u))
-            or (dir_l and self._is_collision(point_d)),
-        )[0]
+            or (dir_l and self._is_collision(point_d))
+        )
 
         # Final representation
         return torch.tensor(

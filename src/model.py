@@ -4,7 +4,7 @@ import torch
 from torch import nn
 from torch.distributions import Categorical
 
-from src.config import MLPArchitecture
+from src.config import MLPArchitecture, config
 from src.snake import SnakeAI
 
 
@@ -33,14 +33,16 @@ class AgentPGM(nn.Module):
         """
 
         activations = {"leaky_relu": nn.LeakyReLU(0.1), "relu": nn.ReLU()}
-        layers: list[nn.Module] = [nn.Flatten()]
+        layers: list[nn.Module] = []
 
+        in_features = config.model.in_features
         for out_features, dropout, activation in architecture:
-            layers.append(nn.LazyLinear(out_features))
+            layers.append(nn.Linear(in_features, out_features))
             layers.append(activations[activation])
             if dropout > 0:
                 layers.append(nn.Dropout(dropout))
-        layers.append(nn.LazyLinear(config.model.out_features))
+            in_features = out_features
+        layers.append(nn.Linear(in_features, config.model.out_features))
 
         return nn.Sequential(*layers)
 
@@ -54,7 +56,13 @@ class AgentPGM(nn.Module):
             Output of the network. Dimensions: [config.model.out_features].
         """
 
-        game_tensor = game.game_to_tensor().unsqueeze(0).to(self.device)
+        parameter = next(self.parameters())
+        game_tensor = (
+            game.game_to_tensor()
+            .to(device=parameter.device, dtype=parameter.dtype)
+            .unsqueeze(0)
+        )
+
         return self.mlp(game_tensor).squeeze(0)
 
     def act(self, game: SnakeAI) -> tuple[int, torch.Tensor]:
@@ -71,7 +79,7 @@ class AgentPGM(nn.Module):
 
         self.train()
 
-        probs = torch.nn.functional.softmax(self(game))
+        probs = torch.nn.functional.softmax(self(game), dim=-1)
         dist = Categorical(probs=probs)
         action = dist.sample()
 
@@ -92,7 +100,7 @@ class AgentPGM(nn.Module):
 
         self.eval()
 
-        probs = torch.nn.functional.softmax(self(game))
+        probs = torch.nn.functional.softmax(self(game), dim=-1)
         action = (
             int(torch.argmax(probs))
             if greedy

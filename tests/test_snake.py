@@ -1,12 +1,11 @@
 """Script to test the Snake class."""
 
+import pygame
 import pytest
 import torch
 
 from src.config import config
 from src.snake import Direction, SnakeAI
-
-# Arreglar test_get_direction y poner ejemplos sencillos hardcodeados en play_step y game_to_tensor
 
 
 @pytest.fixture
@@ -27,6 +26,9 @@ def test_place_food(game: SnakeAI) -> None:
         assert game.food is not None
         assert 0 <= food[0] < config.game.width
         assert 0 <= food[1] < config.game.height
+        assert food[0] % config.game.block_size == 0
+        assert food[1] % config.game.block_size == 0
+        assert food not in game.snake
 
 
 def test_move(game: SnakeAI) -> None:
@@ -76,47 +78,88 @@ def test_distance_to_food(game: SnakeAI) -> None:
 
 
 def test_play_step(game: SnakeAI) -> None:
-    """Test for the play_step function."""
+    """Test for the play_step function with simple examples."""
 
-    # Move is ok
-    initial_position = game.snake[0]
-    game.play_step(0)  # Move straight
-    assert game.snake[0] != initial_position
+    block = config.game.block_size
 
-    # Eating food is ok
-    before_food = (game.snake[0][0] + config.game.block_size, game.snake[0][1])
-    game.food = before_food
-    game.play_step(0)
-    assert game.score == 1 and game.food != before_food
+    # Moving closer to the food without eating it gives the positive reward
+    head_x, head_y = game.snake[0]
+    game.food = (head_x, head_y - 2 * block)
+    game_over, reward = game.play_step(0)  # Move up
+    assert not game_over
+    assert game.snake[0] == (head_x, head_y - block)
+    assert reward == config.rewards.positive_reward
+
+    # Moving away from the food gives the negative reward
+    game = SnakeAI(visualize=False)
+    head_x, head_y = game.snake[0]
+    game.food = (head_x, head_y - 2 * block)
+    game_over, reward = game.play_step(1)  # Move down, away from the food
+    assert not game_over
+    assert game.snake[0] == (head_x, head_y + block)
+    assert reward == config.rewards.negative_reward
+
+    # Eating the food gives the top reward and increases the score
+    game = SnakeAI(visualize=False)
+    head_x, head_y = game.snake[0]
+    game.food = (head_x, head_y - block)
+    game_over, reward = game.play_step(0)  # Move up, onto the food
+    assert not game_over
+    assert game.score == 1
+    assert reward == config.rewards.top_reward
+    assert game.food != (head_x, head_y - block)
+
+    # Colliding with the boundary ends the game
+    game.snake = [(0, 0)]
+    game_over, reward = game.play_step(2)  # Move left, out of bounds
+    assert game_over
+    assert reward == config.rewards.loss_reward
+
+
+def test_play_step_times_out_without_food(game: SnakeAI) -> None:
+    """An episode ends when the snake spends too long without eating."""
+
+    game.steps_since_food = game.max_steps_since_food - 1
+    game.food = (0, 0)
+
+    assert game.play_step(0) == (True, config.rewards.loss_reward)
+
+
+def test_play_step_handles_quit_event(
+    game: SnakeAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A window-close event ends a visual game without moving the snake."""
+
+    game.visualize = True
+    monkeypatch.setattr(pygame.event, "get", lambda: [pygame.event.Event(pygame.QUIT)])
+
+    assert game.play_step(0) == (True, 0)
 
 
 @pytest.mark.parametrize(
-    "current_direction, action, expected_direction",
+    "action, expected_direction",
     [
-        (Direction.RIGHT, 0, Direction.RIGHT),
-        (Direction.RIGHT, 1, Direction.DOWN),
-        (Direction.RIGHT, 2, Direction.UP),
-        (Direction.UP, 0, Direction.UP),
-        (Direction.UP, 1, Direction.RIGHT),
-        (Direction.UP, 2, Direction.LEFT),
-        (Direction.LEFT, 0, Direction.LEFT),
-        (Direction.LEFT, 1, Direction.UP),
-        (Direction.LEFT, 2, Direction.DOWN),
-        (Direction.DOWN, 0, Direction.DOWN),
-        (Direction.DOWN, 1, Direction.LEFT),
-        (Direction.DOWN, 2, Direction.RIGHT),
+        (0, Direction.UP),
+        (1, Direction.DOWN),
+        (2, Direction.LEFT),
+        (3, Direction.RIGHT),
     ],
 )
 def test_get_direction(
     game: SnakeAI,
-    current_direction: Direction,
     action: int,
     expected_direction: Direction,
 ) -> None:
     """Test for the _get_direction function."""
 
-    game.direction = current_direction
     assert game._get_direction(action) == expected_direction
+
+
+def test_get_direction_invalid_action(game: SnakeAI) -> None:
+    """Test for the _get_direction function with an invalid action."""
+
+    with pytest.raises(ValueError):
+        game._get_direction(4)
 
 
 def test_game_to_tensor(game: SnakeAI) -> None:
@@ -126,5 +169,23 @@ def test_game_to_tensor(game: SnakeAI) -> None:
     assert isinstance(state_tensor, torch.Tensor)
     assert (
         len(state_tensor.shape) == 1
-        and state_tensor.shape[0] == config.model.out_features
+        and state_tensor.shape[0] == config.model.in_features
     )
+
+
+def test_game_to_tensor_example(game: SnakeAI) -> None:
+    """Test for the game_to_array function with a simple hardcoded example."""
+
+    block = config.game.block_size
+    game.snake = [(0, block)]  # wall to the left, none of the rest around
+    game.direction = Direction.UP
+    game.food = (2 * block, 3 * block)  # down and to the right of the head
+
+    state_tensor = game.game_to_tensor()
+    expected_tensor = torch.tensor(
+        # straight/right/left, direction l/r/u/d, food left/right/up/down
+        [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1],
+        dtype=torch.float32,
+    )
+
+    assert torch.equal(state_tensor, expected_tensor)

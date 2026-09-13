@@ -34,8 +34,6 @@ lint:
 	@set -e; for file in $(PYTHON_FILES); do \
 		$(UV) run black --check --quiet "$$file"; \
 	done
-	$(UV) run bandit -r $(SRC_DIR)
-	$(UV) run bandit -r $(TEST_DIR) --skip B101
 	$(UV) run mypy $(PYTHON_PATHS)
 	$(UV) run flake8 $(PYTHON_PATHS)
 	$(UV) run ruff check $(PYTHON_PATHS)

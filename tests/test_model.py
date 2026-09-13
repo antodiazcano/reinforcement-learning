@@ -3,33 +3,32 @@
 import torch
 from torch import nn
 
-from src.agent_pgm.model import AgentPGM
 from src.config import MLPArchitecture, config
+from src.model import AgentPGM
 from src.snake import SnakeAI
 
-MODEL = AgentPGM()
+ARCHITECTURE: MLPArchitecture = [
+    (64, 0.3, "leaky_relu"),
+    (32, 0.0, "relu"),
+]
+MODEL = AgentPGM(ARCHITECTURE)
 GAME = SnakeAI(visualize=False)
 N = 50
 
 
-def test_create_mlp(model: AgentPGM) -> None:
+def test_create_mlp() -> None:
     """Test for the creation of the MLP."""
 
-    architecture: MLPArchitecture = [
-        (64, 0.3, "leaky_relu"),
-        (32, 0.0, "relu"),
-    ]
-    mlp = model._create_mlp(architecture)
+    mlp = MODEL._create_mlp(ARCHITECTURE)
 
     assert isinstance(mlp, nn.Sequential)
-    assert isinstance(mlp[0], nn.Flatten)
-    assert isinstance(mlp[1], nn.LazyLinear) and mlp[1].out_features == 64
-    assert isinstance(mlp[2], nn.LeakyReLU)
-    assert isinstance(mlp[3], nn.Dropout) and mlp[3].p == 0.3
-    assert isinstance(mlp[4], nn.LazyLinear) and mlp[4].out_features == 32
-    assert isinstance(mlp[5], nn.ReLU)
-    assert isinstance(mlp[6], nn.LazyLinear)
-    assert mlp[6].out_features == config.model.out_features
+    assert isinstance(mlp[0], nn.Linear) and mlp[0].out_features == 64
+    assert isinstance(mlp[1], nn.LeakyReLU)
+    assert isinstance(mlp[2], nn.Dropout) and mlp[2].p == 0.3
+    assert isinstance(mlp[3], nn.Linear) and mlp[3].out_features == 32
+    assert isinstance(mlp[4], nn.ReLU)
+    assert isinstance(mlp[5], nn.Linear)
+    assert mlp[5].out_features == config.model.out_features
 
 
 def test_forward() -> None:
@@ -38,7 +37,15 @@ def test_forward() -> None:
     for _ in range(N):
         output = MODEL(GAME)
         assert isinstance(output, torch.Tensor)
-        assert output.shape == torch.Size([1, config.model.out_features])
+        assert output.shape == torch.Size([config.model.out_features])
+
+
+def test_forward_uses_model_dtype() -> None:
+    """The game state follows the model's dtype."""
+
+    model = AgentPGM(ARCHITECTURE).double()
+
+    assert model(GAME).dtype == torch.float64
 
 
 def test_act() -> None:

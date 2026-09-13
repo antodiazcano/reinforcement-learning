@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "matplotlib>=3.11.2",
     "numpy>=2.5.3",
     "pygame>=2.6.1",
     "torch>=2.14.0",
@@ -19,8 +20,6 @@ dev = [
     "flake8>=7.3.0",
     "flake8-pyproject>=1.2.4",
     "isort>=8.0.1",
-    "mkdocs>=1.6.1",
-    "mkdocs-material>=9.7.6",
     "mypy>=2.1.0",
     "pylint>=4.0.5",
     "pytest>=9.0.3",
@@ -29,7 +28,7 @@ dev = [
 ]
 
 [[tool.mypy.overrides]]
-module = ""
+module = "tqdm.*"
 ignore_missing_imports = true
 
 [tool.flake8]

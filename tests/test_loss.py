@@ -14,7 +14,7 @@ def test_forward() -> None:
 
     steps = 10
     rewards = [np.random.randint(0, config.model.out_features) for _ in range(steps)]
-    log_probs = [np.log(np.random.uniform(0, 1)) for _ in range(steps)]
+    log_probs = [torch.log(torch.rand(())) for _ in range(steps)]
 
     loss = loss_fn(rewards, log_probs)
     assert isinstance(loss, torch.Tensor)
@@ -24,12 +24,14 @@ def test_forward() -> None:
 def test_hardcode_example() -> None:
     """Test for a hardcoded example of the PGMLoss."""
 
-    loss_fn = PGMLoss()
+    loss_fn = PGMLoss(gamma=0.5)
     rewards = [0, 1, 0, 1]
-    log_probs = [np.log(0.5) for _ in rewards]
+    log_probs = [torch.log(torch.tensor(0.5)) for _ in rewards]
 
     loss = loss_fn(rewards, log_probs)
-    expected_loss = torch.tensor(1)
+    # Algorithm 1: each action uses rewards from the following timestep onward.
+    expected_returns = torch.tensor([1.25, 0.5, 1.0, 0.0])
+    expected_loss = -torch.log(torch.tensor(0.5)) * expected_returns.mean()
 
     assert isinstance(loss, torch.Tensor)
     assert loss.shape == torch.Size([])

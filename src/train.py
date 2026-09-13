@@ -4,10 +4,10 @@ import matplotlib.pyplot as plt
 import torch
 from tqdm import tqdm
 
-from src.agent_pgm.model import AgentPGM
 from src.config import config
 from src.early_stopping import EarlyStopping
 from src.loss import PGMLoss
+from src.model import AgentPGM
 from src.snake import SnakeAI
 
 
@@ -22,10 +22,14 @@ class PGMTrainer:
         """
 
         self.agent = agent
-        self.optim = torch.optim.Adam(self.agent.parameters(), config.train.lr)
+        self.optim = torch.optim.Adam(self.agent.parameters(), config.training.lr)
         self.rewards: list[float] = []
-        self.criterion = PGMLoss(config.train.gamma)
-        self.early_stopping = EarlyStopping(config.train.patience, config.train.delta)
+        self.criterion = PGMLoss(config.training.gamma)
+        self.early_stopping = EarlyStopping(
+            config.training.patience,
+            config.training.n_moving_average,
+            config.training.delta,
+        )
 
     def _simulate_one_episode(self) -> tuple[list[int], list[torch.Tensor]]:
         """Simulates one game.
@@ -69,7 +73,7 @@ class PGMTrainer:
             rewards, log_probs = self._simulate_one_episode()
             self.rewards.append(sum(rewards) / len(rewards))
             # Early stopping
-            self.early_stopping(self.rewards[-1], self.agent.state_dict(), weights_path)
+            self.early_stopping(self.rewards, self.agent.state_dict(), weights_path)
             if self.early_stopping.apply_early_stop:
                 print("Early stopping...")
                 break

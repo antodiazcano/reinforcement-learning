@@ -32,17 +32,18 @@ class PGMLoss(nn.Module):
         """
 
         # Compute discounted returns
-        discounted_returns: list[float] = []
         n_steps = len(rewards)
-        for t in range(n_steps, 0, -1):
+        discounted_returns = [0.0] * n_steps
+        for current_step in range(n_steps - 1, -1, -1):
             g = 0.0
-            for k in range(t, n_steps):
-                g += self.gamma ** (k - t) * rewards[k]
-            discounted_returns.insert(0, g)
+            for future_step in range(current_step + 1, n_steps):
+                discount = self.gamma ** (future_step - current_step - 1)
+                g += discount * rewards[future_step]
+            discounted_returns[current_step] = g
 
         # Calculate loss function
-        policy_loss = torch.tensor(0.0)
-        for prob, disc_return in zip(log_probs, discounted_returns):
-            policy_loss += -prob * disc_return
+        loss = torch.tensor(0.0, device=log_probs[0].device)
+        for t in range(n_steps):
+            loss += discounted_returns[t] * log_probs[t]
 
-        return policy_loss / len(log_probs)
+        return -loss / n_steps
