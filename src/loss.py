@@ -19,7 +19,7 @@ class PGMLoss(nn.Module):
         self.gamma = gamma
 
     def forward(
-        self, rewards: list[int], log_probs: list[torch.Tensor]
+        self, rewards: list[float], log_probs: list[torch.Tensor]
     ) -> torch.Tensor:
         """Computes the loss for the agent.
 
@@ -36,8 +36,8 @@ class PGMLoss(nn.Module):
         discounted_returns = [0.0] * n_steps
         for current_step in range(n_steps - 1, -1, -1):
             g = 0.0
-            for future_step in range(current_step + 1, n_steps):
-                discount = self.gamma ** (future_step - current_step - 1)
+            for future_step in range(current_step, n_steps):
+                discount = self.gamma ** (future_step - current_step)
                 g += discount * rewards[future_step]
             discounted_returns[current_step] = g
 

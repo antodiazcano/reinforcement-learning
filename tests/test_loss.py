@@ -29,8 +29,7 @@ def test_hardcode_example() -> None:
     log_probs = [torch.log(torch.tensor(0.5)) for _ in rewards]
 
     loss = loss_fn(rewards, log_probs)
-    # Algorithm 1: each action uses rewards from the following timestep onward.
-    expected_returns = torch.tensor([1.25, 0.5, 1.0, 0.0])
+    expected_returns = torch.tensor([0.625, 1.25, 0.5, 1.0])
     expected_loss = -torch.log(torch.tensor(0.5)) * expected_returns.mean()
 
     assert isinstance(loss, torch.Tensor)

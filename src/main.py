@@ -5,12 +5,12 @@ import torch
 
 from src.config import config
 from src.model import AgentPGM
-from src.snake import SnakeAI
+from src.pong import PongGame
 from src.train import PGMTrainer
 
 
 def main() -> None:
-    """Plays a game with the trained PGM agent and saves a GIF of the gameplay."""
+    """Trains the PGM agent and plays one Pong game."""
 
     agent = AgentPGM(config.model.mlp_architecture).to(config.training.device)
 
@@ -27,9 +27,9 @@ def main() -> None:
         )
     )
 
-    game = SnakeAI()
+    game = PongGame()
     game_over = False
-    while not game_over:
+    while (not game_over) and (game.score < config.game.max_score_training):
         action, _ = agent.predict(game, greedy=True)
         game_over, _ = game.play_step(action)
     pygame.quit()  # pylint: disable=E1101

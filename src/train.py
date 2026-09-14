@@ -8,7 +8,7 @@ from src.config import config
 from src.early_stopping import EarlyStopping
 from src.loss import PGMLoss
 from src.model import AgentPGM
-from src.snake import SnakeAI
+from src.pong import PongGame
 
 
 class PGMTrainer:
@@ -31,7 +31,7 @@ class PGMTrainer:
             config.training.delta,
         )
 
-    def _simulate_one_episode(self) -> tuple[list[int], list[torch.Tensor]]:
+    def _simulate_one_episode(self) -> tuple[list[float], list[torch.Tensor]]:
         """Simulates one game.
 
         Returns:
@@ -39,11 +39,11 @@ class PGMTrainer:
         """
 
         log_probs: list[torch.Tensor] = []
-        rewards: list[int] = []
-        game = SnakeAI(visualize=False)
+        rewards: list[float] = []
+        game = PongGame(visualize=False)
 
         game_over = False
-        while not game_over:
+        while (not game_over) and (game.score < config.game.max_score_training):
             action, log_prob = self.agent.act(game)
             game_over, reward = game.play_step(action)
             rewards.append(reward)
@@ -71,7 +71,7 @@ class PGMTrainer:
         for epoch in tqdm(range(1, epochs + 1)):
             # Simulate one episode
             rewards, log_probs = self._simulate_one_episode()
-            self.rewards.append(sum(rewards) / len(rewards))
+            self.rewards.append(sum(rewards))
             # Early stopping
             self.early_stopping(self.rewards, self.agent.state_dict(), weights_path)
             if self.early_stopping.apply_early_stop:
@@ -95,12 +95,22 @@ class PGMTrainer:
             path: Path to save the evolution of the training.
         """
 
-        fig, axs = plt.subplots(1, 1, figsize=(16, 6))
+        fig, axs = plt.subplots(1, 2, figsize=(16, 8))
 
-        axs.grid()
-        axs.set_xlabel("Epoch")
-        axs.set_ylabel("Mean Reward")
-        axs.plot(range(1, len(self.rewards) + 1), self.rewards)
+        axs[0].grid()
+        axs[0].set_xlabel("Epoch")
+        axs[0].set_ylabel("Episode Reward")
+        axs[0].plot(range(1, len(self.rewards) + 1), self.rewards)
+
+        window = min(config.training.n_moving_average, len(self.rewards))
+        moving_average = [
+            sum(self.rewards[end - window : end]) / window
+            for end in range(window, len(self.rewards) + 1)
+        ]
+        axs[1].grid()
+        axs[1].set_xlabel("Epoch")
+        axs[1].set_ylabel("Moving Average Reward")
+        axs[1].plot(range(window, len(self.rewards) + 1), moving_average)
 
         fig.savefig(path)
         plt.close(fig)

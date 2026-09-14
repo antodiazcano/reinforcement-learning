@@ -48,6 +48,9 @@ class EarlyStopping:
                 is the best one obtained.
         """
 
+        if len(rewards) < self.n_moving_average:
+            return
+
         moving_avg_reward = np.mean(rewards[-self.n_moving_average :])
 
         if moving_avg_reward <= self.best_reward + self.delta:  # we do not improve

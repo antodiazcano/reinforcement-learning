@@ -5,14 +5,14 @@ from torch import nn
 
 from src.config import MLPArchitecture, config
 from src.model import AgentPGM
-from src.snake import SnakeAI
+from src.pong import PongGame
 
 ARCHITECTURE: MLPArchitecture = [
     (64, 0.3, "leaky_relu"),
     (32, 0.0, "relu"),
 ]
 MODEL = AgentPGM(ARCHITECTURE)
-GAME = SnakeAI(visualize=False)
+GAME = PongGame(visualize=False)
 N = 50
 
 

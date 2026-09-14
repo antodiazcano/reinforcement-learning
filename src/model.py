@@ -5,7 +5,7 @@ from torch import nn
 from torch.distributions import Categorical
 
 from src.config import MLPArchitecture, config
-from src.snake import SnakeAI
+from src.pong import PongGame
 
 
 class AgentPGM(nn.Module):
@@ -46,7 +46,7 @@ class AgentPGM(nn.Module):
 
         return nn.Sequential(*layers)
 
-    def forward(self, game: SnakeAI) -> torch.Tensor:
+    def forward(self, game: PongGame) -> torch.Tensor:
         """Forward pass.
 
         Args:
@@ -65,7 +65,7 @@ class AgentPGM(nn.Module):
 
         return self.mlp(game_tensor).squeeze(0)
 
-    def act(self, game: SnakeAI) -> tuple[int, torch.Tensor]:
+    def act(self, game: PongGame) -> tuple[int, torch.Tensor]:
         """The agent actuates given the state. It is very important to return a tensor
         instead of a float in the log prob because otherwise the backward pass can not
         be done.
@@ -86,7 +86,7 @@ class AgentPGM(nn.Module):
         return action.item(), dist.log_prob(action)
 
     @torch.no_grad()
-    def predict(self, game: SnakeAI, greedy: bool = True) -> tuple[int, torch.Tensor]:
+    def predict(self, game: PongGame, greedy: bool = True) -> tuple[int, torch.Tensor]:
         """The agent actuates given the state.
 
         Args:
