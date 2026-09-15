@@ -1,146 +1,80 @@
-<!--
-BADGES (ONLY FOR PUBLIC REPOS)
+# Policy Gradient Pong
+
+A compact PyTorch implementation of a policy-gradient agent learning to catch
+a bouncing ball in Pong.
+
 <p align="center">
-<a href="https://github.com/antodiazcano/template-project/actions/workflows/ci.yml">
-  <img src="https://github.com/antodiazcano/template-project/actions/workflows/ci.yml/badge.svg" alt="CI">
-</a>
-  <img src="https://img.shields.io/badge/python-%3E%3D3.12-blue">
-  <img src="https://img.shields.io/badge/license-MIT-green" alt="License">
+  <img src="images/pgm.png" alt="REINFORCE algorithm" width="831">
 </p>
--->
 
-# template-project
+## Demo
 
-## What to do at first
+### With intermediate rewards
 
-Install the project and its development dependencies with:
+<p align="center">
+  <img src="images/pong_agent.gif" alt="Agent trained with intermediate rewards playing Pong" width="385">
+</p>
 
-    uv sync
+<p align="center"><sub>Ten seconds of gameplay.</sub></p>
 
-This creates the `.venv` virtual environment automatically. To use a specific
-Python version, install and pin it before syncing:
+### Without intermediate rewards
 
-    uv python install 3.13
-    uv python pin 3.13
-    uv sync
+<p align="center">
+  <img src="images/pong-agent_no_intermediate_rewards.gif" alt="Agent trained with only win and loss rewards playing Pong" width="385">
+</p>
 
-Activating the environment is optional because commands can be run through
-`uv run`. To activate it manually:
+<p align="center"><sub>Ten seconds of gameplay. With only win and loss rewards, the agent tends to move right until the ball is about to fall, reacting much later than the shaped-reward agent.</sub></p>
 
-    source .venv/bin/activate
+## How it works
 
-In VS Code, use `Ctrl` + `Shift` + `P` and select **Python: Select
-Interpreter** to choose `.venv`.
+The agent observes the paddle position, ball position, and ball velocity. A
+small MLP turns that five-value state into probabilities for three actions:
+move left, stay still, or move right. After each episode, discounted rewards
+update the policy with REINFORCE.
 
-Finally, change `name` and `description` in `pyproject.toml`.
+```mermaid
+flowchart LR
+    S[Game state] --> P[MLP policy]
+    P --> A[Left · Stay · Right]
+    A --> G[Pong]
+    G --> R[Reward]
+    R --> P
+```
 
-## Dealing with dependencies
+Rewards provide both immediate guidance and a clear objective:
 
-To add a package, just execute:
+- `+10` for catching the ball and `-10` for missing it.
+- `+0.05` when the paddle moves closer to the ball and `-0.05` otherwise.
 
-    uv add package
+The smaller pair are shaping rewards: they guide the agent before an episode
+ends without outweighing a catch or miss. A stronger `+0.1` / `-0.1` signal
+can be selected by changing `near_reward` and `far_reward` in `src/config.py`.
+Early stopping keeps the best moving-average checkpoint.
 
-To remove a package, just execute:
+## Run it
 
-    uv remove package
+```bash
+uv sync
+uv run python -m src.main
+```
 
-Each time a package is added or removed, the change is automatically reflected
-in `pyproject.toml` and `uv.lock`.
+The included checkpoint at `weights/agent_pgm.pt` is loaded automatically.
+To train a new agent first, set `train = True` in `src/main.py`; training
+settings and output paths live in `src/config.py`.
 
-Runtime dependencies belong in `[project].dependencies`. Since this repository
-is a template and currently has no runtime dependencies, that list is empty.
+## Project layout
 
-Tools used only for development, such as formatters, linters, test runners, and
-documentation generators, belong in the `dev` dependency group. Add or remove a
-development dependency with:
+```text
+src/pong.py       # Game environment
+src/model.py      # Policy network
+src/loss.py       # REINFORCE loss
+src/train.py      # Training loop
+src/config.py     # Model, game, and training settings
+tests/            # Test suite
+```
 
-    uv add --dev package
-    uv remove --dev package
+Run the tests with `make test`, or all quality checks with `make check`.
 
-The `dev` group is installed by `uv sync` by default. To install only runtime
-dependencies, without development tools, run:
+## License
 
-    uv sync --no-dev
-
-You can also create additional named groups when useful:
-
-    uv add --group docs package
-    uv remove --group docs package
-
-To include an additional group during synchronization, run:
-
-    uv sync --group <name of the group>
-
-Dependency groups are declared in the `[dependency-groups]` section of
-`pyproject.toml`.
-
-You can configure Pylint, Mypy, or other development tools in `pyproject.toml`.
-
-## Saving Tokens with LLMs
-
-- Use [rtk](https://github.com/rtk-ai/rtk):
-
-        # 1. Install for your AI tool
-        rtk init -g                     # Claude Code / Copilot (default)
-        rtk init -g --gemini            # Gemini CLI
-        rtk init -g --codex             # Codex (OpenAI)
-        rtk init -g --agent cursor      # Cursor
-        rtk init --agent windsurf       # Windsurf
-        rtk init --agent cline          # Cline / Roo Code
-        rtk init --agent kilocode       # Kilo Code
-        rtk init --agent antigravity    # Google Antigravity
-        
-        # 2. Restart your AI tool, then test
-        git status  # Automatically rewritten to rtk git status
-
-- Use [Caveman mode](https://github.com/om-patel5/Caveman-Claude).
-
-- Use lightweight models for some specific tasks like context compression. This [video](https://www.youtube.com/watch?v=NoF-YajElIM) explains it.
-
-## Sanity Checks
-
-With the ```Makefile``` you can use
-
-    make help
-
-to list the available targets,
-
-    make install
-
-to install the dependencies,
-
-    make format
-
-to run isort and Black and format the code,
-
-    make lint
-
-to check the source code and tests with isort, Black, Ruff, Bandit, Mypy,
-Flake8, Complexipy, and Pylint without modifying any files,
-
-    make test
-
-to run the tests,
-
-    make check
-
-to run linting and tests,
-
-    make clean
-
-to delete "trash" directories like `__pycache__`. Formatting and cleanup remain
-explicit operations so that checks do not modify the working tree.
-
-By default, Pylint fails under a mark of 9.5 and complete test coverage is not
-required. However, it is good practice to periodically aim for a 10/10 Pylint
-score and 100% test coverage. To see which lines are not covered, run:
-
-    uv run pytest --cov-report term-missing
-
-and they will be shown.
-
-## Others
-
-To preview the documentation, run:
-
-    uv run mkdocs serve
+[MIT](LICENSE)

@@ -30,7 +30,7 @@ class GameConfig:
     block_size: int = 50
     width: int = 500
     height: int = 650
-    initial_speed: int = 10
+    initial_speed: int = 20
     max_score_training: int = 30
 
 
@@ -39,8 +39,8 @@ class RewardsConfig:
     """Class to define the rewards configuration."""
 
     top_reward: float = 10.0
-    near_reward: float = 0.05
-    far_reward: float = -0.05
+    near_reward: float = 0.00
+    far_reward: float = -0.00
     loss_reward: float = -10.0
 
 
@@ -65,10 +65,10 @@ class TrainConfig:
     """Class to define the training configuration."""
 
     device: str = "cuda" if torch.cuda.is_available() else "cpu"
-    epochs: int = 1_000
+    epochs: int = 2_000
     gamma: float = 0.99
     lr: float = 1e-3
-    patience: int = 200
+    patience: int = 250
     n_moving_average: int = 50
     delta: float = 1
 

@@ -14,7 +14,7 @@ def main() -> None:
 
     agent = AgentPGM(config.model.mlp_architecture).to(config.training.device)
 
-    train = True
+    train = False
     if train:
         trainer = PGMTrainer(agent)
         trainer.fit(epochs=config.training.epochs)

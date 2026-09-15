@@ -100,7 +100,7 @@ class PGMTrainer:
         axs[0].grid()
         axs[0].set_xlabel("Epoch")
         axs[0].set_ylabel("Episode Reward")
-        axs[0].plot(range(1, len(self.rewards) + 1), self.rewards)
+        axs[0].scatter(range(1, len(self.rewards) + 1), self.rewards, alpha=0.25)
 
         window = min(config.training.n_moving_average, len(self.rewards))
         moving_average = [
